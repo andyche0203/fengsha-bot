@@ -3,7 +3,12 @@ name: 烽沙测评播报
 on:
   schedule:
     - cron: '7,22,37,52 * * * *' # 每 15 分钟检查一次是否有未播报的时段
-  workflow_dispatch:           # 允许在 Actions 页面手动点按钮立即运行
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: 检查是否需要定时播报
+        type: boolean
+        default: false
 
 permissions:
   contents: write              # 允许把"较上次对比"状态写回仓库
@@ -31,7 +36,7 @@ jobs:
           WECOM_SECRET: ${{ secrets.WECOM_SECRET }}
           WECOM_TOUSERS: ${{ secrets.WECOM_TOUSERS }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.check_only }}" = "true" ]; then
             python main.py --scheduled
           else
             python main.py --once
