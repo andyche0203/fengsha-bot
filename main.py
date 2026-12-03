@@ -222,15 +222,27 @@ def save_state(s):
 
 
 # ======================= 主流程 =======================
-def run_once():
+def broadcast_slot(now):
+    minutes = now.hour * 60 + now.minute
+    for start, end, label in ((547, 720, '09:07'), (720, 1080, '12:00'), (1080, 1320, '18:00')):
+        if start <= minutes < end:
+            return f'{now.date().isoformat()}/{label}'
+    return None
+
+
+def run_once(scheduled=False):
+    beijing = timezone(timedelta(hours=8))
+    current = datetime.now(beijing)
+    slot = broadcast_slot(current)
+    st = load_state()
+    if scheduled and (slot is None or st.get('last_broadcast_slot') == slot):
+        return '当前时段无需重复播报'
     steam = fetch_steam()
     hey = fetch_heybox()
-    st = load_state()
     last_steam = st.get("steam", {})
     last_hey = st.get("hey", {})
 
-    beijing = timezone(timedelta(hours=8))
-    now = datetime.now(beijing).strftime("%Y-%m-%d %H:%M")
+    now = current.strftime("%Y-%m-%d %H:%M")
     lines = ["【烽沙测评播报】", f"时间：{now}"]
 
     if steam["ok"]:
@@ -257,9 +269,11 @@ def run_once():
     else:
         lines.append(f"小黑盒｜{hey['err']}")
 
-    save_state(st)
     msg = "\n".join(lines)
     push_wecom(msg)
+    if slot:
+        st['last_broadcast_slot'] = slot
+    save_state(st)
     return msg
 
 
@@ -303,8 +317,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
-    if "--once" in sys.argv:
-        print(run_once())
+    if "--once" in sys.argv or "--scheduled" in sys.argv:
+        print(run_once(scheduled="--scheduled" in sys.argv))
         return
     port = PORT
     for a in sys.argv:
