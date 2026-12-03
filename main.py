@@ -25,6 +25,8 @@ import os
 import sys
 import json
 import time
+import hashlib
+import uuid
 from datetime import datetime, timedelta, timezone
 import threading
 import urllib.request
@@ -38,7 +40,8 @@ LOOP_INTERVAL = int(os.environ.get("LOOP_INTERVAL", "3600"))
 PORT = int(os.environ.get("PORT", "8080"))
 
 STEAM_API_URL = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
-HEYBOX_API_URL = "https://api.xiaoheihe.cn/game/web/get_game_detail/"
+HEYBOX_API_PATH = "/game/get_game_detail/"
+HEYBOX_API_URL = "https://api.xiaoheihe.cn" + HEYBOX_API_PATH
 
 STEAM_HEADERS = {
     "User-Agent": (
@@ -125,9 +128,30 @@ def parse_heybox_payload(payload):
     return {"ok": True, "rating": rating, "num": count, "stars": stars}
 
 
+def heybox_hkey(path, timestamp, nonce):
+    alphabet = "AB45STUVWZEFGJ6CH01D237IXYPQRKLMN89"
+    def mapped(value, chars):
+        return "".join(chars[ord(c) % len(chars)] for c in value)
+    parts = (mapped(str(timestamp + 1), alphabet[:-2]), mapped(path, alphabet), mapped(nonce, alphabet))
+    mixed = "".join(p[i] for i in range(max(map(len, parts))) for p in parts if i < len(p))[:20]
+    digest = hashlib.md5(mixed.encode()).hexdigest()
+    b = list(digest[-6:].encode())
+    def double(x): return ((x << 1) ^ 27) & 255 if x & 128 else x << 1
+    def m3(x): return double(x) ^ x
+    def m4(x): return m3(double(x))
+    def m8(x): return m4(m3(double(x)))
+    def m14(x): return m8(x) ^ m4(x) ^ m3(x)
+    a, c, d, e = b[:4]
+    b[:4] = [m14(a)^m8(c)^m4(d)^m3(e), m3(a)^m14(c)^m8(d)^m4(e), m4(a)^m3(c)^m14(d)^m8(e), m8(a)^m4(c)^m3(d)^m14(e)]
+    return mapped(digest[:5], alphabet[:-4]) + f"{sum(b) % 100:02d}"
+
+
 def fetch_heybox():
     try:
-        url = f"{HEYBOX_API_URL}?_time={int(time.time())}&appid={APPID}"
+        timestamp = int(time.time())
+        nonce = uuid.uuid4().hex.upper()
+        params = {"app": "heybox", "os_type": "web", "x_app": "heybox_website", "x_client_type": "weboutapp", "x_os_type": "Windows", "web_version": "3.0.0", "device_id": uuid.uuid4().hex, "version": "999.0.4", "hkey": heybox_hkey(HEYBOX_API_PATH, timestamp, nonce), "_time": timestamp, "nonce": nonce, "steam_appid": APPID}
+        url = HEYBOX_API_URL + "?" + urllib.parse.urlencode(params)
         return parse_heybox_payload(http_get_json(url, headers=HEYBOX_HEADERS))
     except Exception as e:
         return {"ok": False, "err": f"{type(e).__name__}: {e}"}
