@@ -223,7 +223,7 @@ def save_state(s):
 
 # ======================= 主流程 =======================
 def broadcast_slot(now):
-    if now.weekday() < 5 and now.minute == 0 and now.hour in (9, 12, 18):
+    if now.weekday() < 5 and now.minute <= 30 and now.hour in (9, 12, 18):
         return f'{now.date().isoformat()}/{now.hour:02d}:00'
     return None
 

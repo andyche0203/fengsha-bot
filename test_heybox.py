@@ -14,8 +14,9 @@ class HeyboxTests(unittest.TestCase):
             main.parse_heybox_payload({'status': 'failed', 'result': {}})
 
     def test_broadcast_slots(self):
-        self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 3, 9, 1)))
+        self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 3, 9, 31)))
         self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 9, 0)), '2026-12-03/09:00')
+        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 9, 30)), '2026-12-03/09:00')
         self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 12, 0)), '2026-12-03/12:00')
         self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 18, 0)), '2026-12-03/18:00')
         self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 5, 9, 0)))
