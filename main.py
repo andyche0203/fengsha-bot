@@ -223,10 +223,8 @@ def save_state(s):
 
 # ======================= 主流程 =======================
 def broadcast_slot(now):
-    minutes = now.hour * 60 + now.minute
-    for start, end, label in ((547, 720, '09:07'), (720, 1080, '12:00'), (1080, 1320, '18:00')):
-        if start <= minutes < end:
-            return f'{now.date().isoformat()}/{label}'
+    if now.weekday() < 5 and now.minute == 0 and now.hour in (9, 12, 18):
+        return f'{now.date().isoformat()}/{now.hour:02d}:00'
     return None
 
 
@@ -235,7 +233,7 @@ def run_once(scheduled=False):
     current = datetime.now(beijing)
     slot = broadcast_slot(current)
     st = load_state()
-    if scheduled and (slot is None or st.get('last_broadcast_slot') == slot):
+    if slot is None or st.get('last_broadcast_slot') == slot:
         return '当前时段无需重复播报'
     steam = fetch_steam()
     hey = fetch_heybox()

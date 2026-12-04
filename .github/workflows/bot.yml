@@ -2,7 +2,7 @@ name: 烽沙测评播报
 
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *' # 每 15 分钟检查一次是否有未播报的时段
+    - cron: '0 1,4,10 * * 1-5' # 北京时间工作日 09:00、12:00、18:00
   workflow_dispatch:
     inputs:
       check_only:

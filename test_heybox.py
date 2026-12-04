@@ -14,10 +14,11 @@ class HeyboxTests(unittest.TestCase):
             main.parse_heybox_payload({'status': 'failed', 'result': {}})
 
     def test_broadcast_slots(self):
-        self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 3, 9, 6)))
-        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 9, 7)), '2026-12-03/09:07')
-        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 12, 7)), '2026-12-03/12:00')
-        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 18, 7)), '2026-12-03/18:00')
+        self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 3, 9, 1)))
+        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 9, 0)), '2026-12-03/09:00')
+        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 12, 0)), '2026-12-03/12:00')
+        self.assertEqual(main.broadcast_slot(datetime(2026, 12, 3, 18, 0)), '2026-12-03/18:00')
+        self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 5, 9, 0)))
         self.assertIsNone(main.broadcast_slot(datetime(2026, 12, 3, 22)))
 
     def test_scheduled_duplicate_does_not_send(self):
@@ -27,7 +28,7 @@ class HeyboxTests(unittest.TestCase):
             send.assert_not_called()
 
     def test_failed_send_does_not_save_slot(self):
-        with patch('main.load_state', return_value={}), patch('main.fetch_steam', return_value={'ok': False, 'err': 'x'}), patch('main.fetch_heybox', return_value={'ok': False, 'err': 'x'}), patch('main.push_wecom', side_effect=RuntimeError('failed')), patch('main.save_state') as save:
+        with patch('main.broadcast_slot', return_value='slot'), patch('main.load_state', return_value={}), patch('main.fetch_steam', return_value={'ok': False, 'err': 'x'}), patch('main.fetch_heybox', return_value={'ok': False, 'err': 'x'}), patch('main.push_wecom', side_effect=RuntimeError('failed')), patch('main.save_state') as save:
             with self.assertRaises(RuntimeError):
                 main.run_once()
             save.assert_not_called()
