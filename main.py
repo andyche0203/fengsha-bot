@@ -185,7 +185,7 @@ def send_wecom(token, agentid, touser, content):
     if invalid_users:
         raise RuntimeError(f"企业微信未识别收件人: {invalid_users}")
 
-def push_wecom(content):
+def push_wecom(content, skip_users=None):
     corpid = os.environ.get("WECOM_CORPID")
     agentid = os.environ.get("WECOM_AGENTID")
     secret = os.environ.get("WECOM_SECRET")
@@ -194,14 +194,18 @@ def push_wecom(content):
     if not (corpid and agentid and secret and tousers):
         raise RuntimeError("缺少企业微信配置；须显式设置凭证和 WECOM_TOUSERS，拒绝使用默认收件名单")
     token = get_wecom_token(corpid, secret)
+    skip_users = set(skip_users or ())
     failures = []
+    sent_users = []
     for user in tousers:
+        if user in skip_users:
+            continue
         try:
             send_wecom(token, agentid, user, content)
+            sent_users.append(user)
         except Exception as e:
             failures.append(f"{user}: {e}")
-    if failures:
-        raise RuntimeError("部分企微消息发送失败: " + "; ".join(failures))
+    return sent_users, failures
 
 
 # ======================= 状态（替代 KV） =======================
@@ -268,10 +272,16 @@ def run_once(scheduled=False):
         lines.append(f"小黑盒｜{hey['err']}")
 
     msg = "\n".join(lines)
-    push_wecom(msg)
+    sent_users, failures = push_wecom(
+        msg, st.get('wecom_sent_users', {}).get(slot, []) if slot else [])
     if slot:
-        st['last_broadcast_slot'] = slot
+        sent_by_slot = st.setdefault('wecom_sent_users', {})
+        sent_by_slot[slot] = sorted(set(sent_by_slot.get(slot, [])) | set(sent_users))
+        if not failures:
+            st['last_broadcast_slot'] = slot
     save_state(st)
+    if failures:
+        raise RuntimeError("部分企微消息发送失败: " + "; ".join(failures))
     return msg
 
 

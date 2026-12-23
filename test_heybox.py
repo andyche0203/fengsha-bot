@@ -34,6 +34,12 @@ class HeyboxTests(unittest.TestCase):
                 main.run_once()
             save.assert_not_called()
 
+    def test_partial_send_retries_only_failed_users(self):
+        with patch.dict('os.environ', {'WECOM_CORPID': 'c', 'WECOM_AGENTID': '1', 'WECOM_SECRET': 's', 'WECOM_TOUSERS': 'A,B'}), patch('main.get_wecom_token', return_value='token'), patch('main.send_wecom', side_effect=[None, RuntimeError('failed')]):
+            sent, failures = main.push_wecom('message')
+        self.assertEqual(sent, ['A'])
+        self.assertIn('B: failed', failures)
+
 
 if __name__ == '__main__':
     unittest.main()
