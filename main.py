@@ -281,7 +281,7 @@ def run_once(scheduled=False):
             st['last_broadcast_slot'] = slot
     save_state(st)
     if failures:
-        raise RuntimeError("部分企微消息发送失败: " + "; ".join(failures))
+        print("[WARN] 部分企微消息发送失败: " + "; ".join(failures))
     return msg
 
 
